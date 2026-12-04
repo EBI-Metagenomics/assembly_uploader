@@ -194,7 +194,6 @@ class AssemblyManifestGenerator:
         values = [
             ("STUDY", self.new_project),
             ("SAMPLE", sample),
-            ("RUN_REF", runs_str) if runs_str else None,
             ("ASSEMBLYNAME", assembly_alias),
             ("ASSEMBLY_TYPE", assembly_type),
             # COVERAGE and TPA are only applicable to metagenome assemblies
@@ -205,6 +204,8 @@ class AssemblyManifestGenerator:
             ("TPA", str(self.tpa).lower()) if is_metagenome else None,
         ]
         values = [v for v in values if v is not None]
+        if runs_str:
+            values.insert(2, ("RUN_REF", runs_str))
         if self.text_manifest:
             self._write_text_manifest(manifest_path, values)
         else:
