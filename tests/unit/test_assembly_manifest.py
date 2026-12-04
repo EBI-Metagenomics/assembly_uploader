@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import responses
@@ -21,6 +22,7 @@ def test_assembly_manifest(assemblies_metadata_csv, tmp_path, run_manifest_conte
     assembly_manifest_gen = AssemblyManifestGenerator(
         study="ERP125469",
         assembly_study="PRJ1",
+        text_manifest=True,
         assemblies_table=assemblies_metadata_csv,
         assemblies_table_delimiter=",",
         output_dir=tmp_path,
@@ -56,6 +58,7 @@ def test_assembly_manifest_test(
     assembly_manifest_gen = AssemblyManifestGenerator(
         study="ERP125469",
         assembly_study="PRJ1",
+        text_manifest=True,
         assemblies_table=assemblies_metadata_tsv,
         assemblies_table_delimiter="\t",
         output_dir=tmp_path,
@@ -96,6 +99,7 @@ def test_assembly_manifest_library_column(tmp_path):
     assembly_manifest_gen = AssemblyManifestGenerator(
         study="ERP125469",
         assembly_study="PRJ1",
+        text_manifest=True,
         assemblies_table=metadata_csv,
         assemblies_table_delimiter=",",
         output_dir=tmp_path,
@@ -120,6 +124,7 @@ def test_assembly_manifest_multiple_platforms_explicit(tmp_path):
     assembly_manifest_gen = AssemblyManifestGenerator(
         study="ERP125469",
         assembly_study="PRJ1",
+        text_manifest=True,
         assemblies_table=metadata_csv,
         assemblies_table_delimiter=",",
         output_dir=tmp_path,
@@ -156,6 +161,7 @@ def test_assembly_manifest_library_column_default(tmp_path):
     assembly_manifest_gen = AssemblyManifestGenerator(
         study="ERP125469",
         assembly_study="PRJ1",
+        text_manifest=True,
         assemblies_table=metadata_csv,
         assemblies_table_delimiter=",",
         output_dir=tmp_path,
@@ -203,6 +209,7 @@ def test_assembly_manifest_multiple_platforms_from_runs(tmp_path):
     assembly_manifest_gen = AssemblyManifestGenerator(
         study="ERP125469",
         assembly_study="PRJ1",
+        text_manifest=True,
         assemblies_table=metadata_csv,
         assemblies_table_delimiter=",",
         output_dir=tmp_path,
@@ -217,3 +224,48 @@ def test_assembly_manifest_multiple_platforms_from_runs(tmp_path):
         content = f.readlines()
     # platforms from runs are sorted for deterministic output
     assert "PLATFORM\tDNBSEQ-G400,ILLUMINA\n" in content
+
+
+def test_assembly_manifest_json_default(assemblies_metadata_csv, tmp_path):
+    responses.add(
+        responses.POST,
+        "https://www.ebi.ac.uk/ena/portal/api/search",
+        json=[
+            {
+                "run_accession": "ERR4918394",
+                "sample_accession": "SAMEA7687881",
+                "instrument_model": "DNBSEQ-G400",
+            }
+        ],
+    )
+    assembly_manifest_gen = AssemblyManifestGenerator(
+        study="ERP125469",
+        assembly_study="PRJ1",
+        assemblies_table=assemblies_metadata_csv,
+        assemblies_table_delimiter=",",
+        output_dir=tmp_path,
+        tpa=True,
+    )
+    manifest_paths = assembly_manifest_gen.write_manifests()
+
+    manifest_file = tmp_path / Path("ERP125469_upload/d41d8cd98f00.manifest.json")
+    assert manifest_paths == [
+        manifest_file,
+        tmp_path / Path("ERP125469_upload/fb038a4a2af0.manifest.json"),
+    ]
+    assert not (tmp_path / Path("ERP125469_upload/d41d8cd98f00.manifest")).exists()
+
+    with manifest_file.open() as f:
+        manifest = json.load(f)
+    assert manifest == {
+        "study": "PRJ1",
+        "sample": "SAMEA7687881",
+        "run_ref": "ERR4918394",
+        "assemblyname": "ERR4918394_d41d8cd98f00",
+        "assembly_type": f"primary {METAGENOME}",
+        "coverage": "20.0",
+        "program": "metaSPADES v3.12.1",
+        "platform": "DNBSEQ-G400",
+        "fasta": {"value": "tests/fixtures/ERR4918394.fasta.gz"},
+        "tpa": "true",
+    }

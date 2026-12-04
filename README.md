@@ -116,8 +116,31 @@ assembly_manifest
                         directory in which the <STUDY>_upload folder is created, default: current directory
   --private             use flag if your data is private
   --tpa                 use this flag if the study is a third party assembly. Default False
-  --test                use flag when submitting to the ENA TEST server (adds a timestamp to the assembly alias)
+  --test                use this flag when submitting to the ENA TEST server (adds a timestamp to the assembly alias)
+  --create-text-manifest
+                        write legacy tab-separated text manifests (.manifest) instead of JSON
 ```
+
+By default, manifests are written in webin-cli's JSON format as `<STUDY>_upload/<md5>.manifest.json`, for example:
+
+```json
+{
+  "study": "PRJEB123456",
+  "sample": "SAMEA123456",
+  "run_ref": "ERR123456",
+  "assemblyname": "ERR123456_d41d8cd98f00",
+  "assembly_type": "primary metagenome",
+  "coverage": "20.0",
+  "program": "metaSPADES v3.15.1",
+  "platform": "Illumina HiSeq 2000",
+  "fasta": {
+    "value": "assembly.fasta.gz"
+  },
+  "tpa": "false"
+}
+```
+
+Use `--create-text-manifest` (or `text_manifest=True` in Python) to get the previous tab-separated `<md5>.manifest` files instead.
 
 #### Step 4: upload assemblies
 
@@ -135,7 +158,7 @@ Run live execution:
 
 ```bash
 webin_cli_handler \
-  --manifest *.manifest \
+  --manifest *.manifest.json \
   --context genome/metatranscriptome \
   --mode submit \
   [--test]
