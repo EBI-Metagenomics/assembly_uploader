@@ -139,7 +139,9 @@ webin_cli_handler
   --mode {submit,validate}
                         submit or validate
   --test                Specify to use test server instead of live
-  --workdir WORKDIR     Path to working directory
+  --input-dir INPUT_DIR
+                        Path to the data files (FASTA, FASTQ or BAM) declared in the manifest file(s), required if manifest(s) reference file(s) that cannot be accessed from the execution directory
+  --outdir OUTDIR       Base output directory for webin-cli files
   --download-webin-cli  Specify if you do not have ena-webin-cli installed
   --download-webin-cli-directory DOWNLOAD_WEBIN_CLI_DIRECTORY
                         Path to save webin-cli into
@@ -154,6 +156,8 @@ webin_cli_handler
                         Java initial heap size in GB (-Xms); only added when explicitly provided
   --java-heap-size-max JAVA_HEAP_SIZE_MAX
                         Java maximum heap size in GB (-Xmx); only added when explicitly provided
+  --debug               Enable debug logging
+  --resume              Resume previous webin_cli_handler run: skip aliases already present in accessions output file (submit mode only)
 
 ```
 
