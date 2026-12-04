@@ -17,6 +17,7 @@
 import csv
 import hashlib
 import importlib.metadata
+import json
 import logging
 import os
 from datetime import datetime
@@ -96,6 +97,7 @@ class AssemblyManifestGenerator:
         private: bool = False,
         tpa: bool = False,
         test: bool = False,
+        text_manifest: bool = False,
     ):
         """
         Create an assembly manifest file for uploading assemblies detailed in assemblies_table into the assembly_study.
@@ -110,6 +112,9 @@ class AssemblyManifestGenerator:
         :param force: overwrite existing manifests
         :param private: is this a private study?
         :param tpa: is this a third-party assembly?
+        :param test: add a timestamp to assembly aliases (for ENA TEST server submissions)
+        :param text_manifest: write legacy tab-separated text manifests (.manifest)
+                              instead of the default JSON manifests (.manifest.json)
 
         """
         self.study = study
@@ -123,6 +128,7 @@ class AssemblyManifestGenerator:
         self.private = private
         self.tpa = tpa
         self.test = test
+        self.text_manifest = text_manifest
 
     def generate_manifest(
         self,
@@ -176,7 +182,8 @@ class AssemblyManifestGenerator:
             if library == METATRANSCRIPTOME
             else f"primary {METAGENOME}"
         )
-        manifest_path = Path(self.upload_dir) / f"{assembly_md5[:12]}.manifest"
+        manifest_suffix = ".manifest" if self.text_manifest else ".manifest.json"
+        manifest_path = Path(self.upload_dir) / f"{assembly_md5[:12]}{manifest_suffix}"
         #   skip existing manifests
         if os.path.exists(manifest_path) and not self.force:
             logging.warning(
@@ -196,12 +203,33 @@ class AssemblyManifestGenerator:
         ]
         if runs_str:
             values.insert(2, ("RUN_REF", runs_str))
-        logging.info("Writing manifest file (.manifest) for " + message_str)
+        if self.text_manifest:
+            self._write_text_manifest(manifest_path, values)
+        else:
+            self._write_json_manifest(manifest_path, values)
+        logging.info(f"Wrote manifest {manifest_path} for {message_str}")
+        return manifest_path
+
+    @staticmethod
+    def _write_text_manifest(manifest_path: Path, values: list[tuple]) -> None:
+        """Write a tab-separated webin-cli manifest (one 'KEY<TAB>value' per line)."""
         with open(manifest_path, "w") as outfile:
             for k, v in values:
-                manifest = f"{k}\t{v}\n"
-                outfile.write(manifest)
-        return manifest_path
+                outfile.write(f"{k}\t{v}\n")
+
+    @staticmethod
+    def _write_json_manifest(manifest_path: Path, values: list[tuple]) -> None:
+        """
+        Write a JSON webin-cli manifest.
+        Field names are lowercased; file fields (FASTA) are written as {"value": <path>}.
+        """
+        file_fields = {"FASTA"}
+        manifest = {}
+        for k, v in values:
+            manifest[k.lower()] = {"value": str(v)} if k in file_fields else str(v)
+        with open(manifest_path, "w") as outfile:
+            json.dump(manifest, outfile, indent=2)
+            outfile.write("\n")
 
     def write_manifests(self) -> list[Path]:
         """
@@ -331,8 +359,23 @@ class AssemblyManifestGenerator:
     default=False,
     help="Use flag when submitting to the ENA TEST server (adds a timestamp to the assembly alias)",
 )
+@click.option(
+    "--create-text-manifest",
+    is_flag=True,
+    default=False,
+    help="Write legacy tab-separated text manifests (.manifest) instead of the default JSON manifests (.manifest.json)",
+)
 def main(
-    study, assembly_study, data, data_delimiter, force, private, tpa, output_dir, test
+    study,
+    assembly_study,
+    data,
+    data_delimiter,
+    force,
+    private,
+    tpa,
+    output_dir,
+    test,
+    create_text_manifest,
 ):
 
     gen_manifest = AssemblyManifestGenerator(
@@ -345,6 +388,7 @@ def main(
         tpa=tpa,
         output_dir=output_dir,
         test=test,
+        text_manifest=create_text_manifest,
     )
     gen_manifest.write_manifests()
     logging.info("Completed")
