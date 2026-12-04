@@ -107,6 +107,7 @@ class AssemblyManifestGenerator:
                             Optionally, a 'Sample' column can be included to specify sample accession for co-assemblies
                             Optionally, a 'Library' column can be included (metagenome or metatranscriptome);
                             defaults to metagenome when not specified
+                            The 'Coverage' column is optional for metatranscriptome rows
         :param assemblies_table_delimiter: assembly table delimiter (default: comma)
         :param output_dir: path to output directory, otherwise CWD
         :param force: overwrite existing manifests
@@ -135,7 +136,7 @@ class AssemblyManifestGenerator:
         runs: list,
         sample: str,
         sequencer: list,
-        coverage: str,
+        coverage: str | None,
         assembler: str,
         assembler_version: str,
         assembly_path: Path,
@@ -149,7 +150,8 @@ class AssemblyManifestGenerator:
         :param runs: Comma-separated list of ENA runs' accessions used in the assembly.
         :param sample: Sample accession. Can only be one sample accession, even for co-assemblies.
         :param sequencer: List of instrument model(s) used for sequencing.
-        :param coverage: Reported coverage of the assembly.
+        :param coverage: Reported coverage of the assembly. Required for metagenomes;
+                         optional (and not written to the manifest) for metatranscriptomes.
         :param assembler: Name of the assembler used.
         :param assembler_version: Version of the assembler.
         :param assembly_path: Path to the assembly FASTA file (gzipped).
@@ -165,6 +167,11 @@ class AssemblyManifestGenerator:
         if not assembly_path.exists():
             logging.error(
                 f"Assembly path {assembly_path} does not exist. Skipping manifest for {message_str}"
+            )
+            return None
+        if library != METATRANSCRIPTOME and not coverage:
+            logging.error(
+                f"Coverage is required for metagenome assemblies. Skipping manifest for {message_str}"
             )
             return None
         valid_extensions = (".fa.gz", ".fna.gz", ".fasta.gz")
@@ -195,17 +202,16 @@ class AssemblyManifestGenerator:
             ("SAMPLE", sample),
             ("ASSEMBLYNAME", assembly_alias),
             ("ASSEMBLY_TYPE", assembly_type),
-            ("COVERAGE", coverage),
             ("PROGRAM", assembler),
             ("PLATFORM", sequencer_str),
             ("FASTA", assembly_path),
             ("TPA", str(self.tpa).lower()),
         ]
+        # COVERAGE is only applicable to metagenome assemblies
+        if library != METATRANSCRIPTOME:
+            values.insert(4, ("COVERAGE", coverage))
         if runs_str:
-            values.insert(2, ("RUN_REF", runs_str))
-        # COVERAGE and TPA are only applicable to metagenome assemblies
-        if library == METATRANSCRIPTOME:
-            values = [(k, v) for k, v in values if k not in ("COVERAGE", "TPA")]
+            values.append(("RUN_REF", runs_str))
         if self.text_manifest:
             self._write_text_manifest(manifest_path, values)
         else:
@@ -302,7 +308,7 @@ class AssemblyManifestGenerator:
                 runs_list,
                 sample_accession,
                 platform,
-                row["Coverage"],
+                (row.get("Coverage") or "").strip(),
                 row["Assembler"],
                 row["Version"],
                 Path(row["Filepath"]),

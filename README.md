@@ -96,7 +96,7 @@ This step will generate manifest files in the folder `<STUDY>_upload` (created i
 | Field       | Required                                            | Description                                                                                                                                                                                                                                                                     |
 |-------------|-----------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `Runs`      | No (Yes - if Sample and Platform are not specified) | Comma-separated and in quotes list of RUN accession(s), example "SRR1234" or "SRR1234,SRR5678".                                                                                                                                                                                 |
-| `Coverage`  | Yes                                                 | Reported coverage of the assembly.                                                                                                                                                                                                                                              |
+| `Coverage`  | Yes (No - for metatranscriptome)                    | Reported coverage of the assembly. Optional for metatranscriptome assemblies (not included in their manifests).                                                                                                                                                                 |
 | `Assembler` | Yes                                                 | Name of the assembler used.                                                                                                                                                                                                                                                     |
 | `Version`   | Yes                                                 | Version of the assembler used.                                                                                                                                                                                                                                                  |
 | `Filepath`  | Yes                                                 | Path to FASTA file with assembly.                                                                                                                                                                                                                                               |
@@ -127,7 +127,6 @@ By default, manifests are written in webin-cli's JSON format as `<STUDY>_upload/
 {
   "study": "PRJEB123456",
   "sample": "SAMEA123456",
-  "run_ref": "ERR123456",
   "assemblyname": "ERR123456_d41d8cd98f00",
   "assembly_type": "primary metagenome",
   "coverage": "20.0",
@@ -136,7 +135,8 @@ By default, manifests are written in webin-cli's JSON format as `<STUDY>_upload/
   "fasta": {
     "value": "assembly.fasta.gz"
   },
-  "tpa": "false"
+  "tpa": "false",
+  "run_ref": "ERR123456"
 }
 ```
 
