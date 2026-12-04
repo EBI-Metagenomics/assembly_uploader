@@ -190,19 +190,21 @@ class AssemblyManifestGenerator:
                 f"Manifest for {message_str} already exists at {manifest_path}. Skipping"
             )
             return manifest_path
+        is_metagenome = library != METATRANSCRIPTOME
         values = [
             ("STUDY", self.new_project),
             ("SAMPLE", sample),
+            ("RUN_REF", runs_str) if runs_str else None,
             ("ASSEMBLYNAME", assembly_alias),
             ("ASSEMBLY_TYPE", assembly_type),
-            ("COVERAGE", coverage),
+            # COVERAGE and TPA are only applicable to metagenome assemblies
+            ("COVERAGE", coverage) if is_metagenome else None,
             ("PROGRAM", assembler),
             ("PLATFORM", sequencer_str),
             ("FASTA", assembly_path),
-            ("TPA", str(self.tpa).lower()),
+            ("TPA", str(self.tpa).lower()) if is_metagenome else None,
         ]
-        if runs_str:
-            values.insert(2, ("RUN_REF", runs_str))
+        values = [v for v in values if v is not None]
         if self.text_manifest:
             self._write_text_manifest(manifest_path, values)
         else:

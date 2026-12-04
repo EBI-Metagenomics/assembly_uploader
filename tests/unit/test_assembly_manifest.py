@@ -112,6 +112,8 @@ def test_assembly_manifest_library_column(tmp_path):
     with manifest_file.open() as f:
         content = f.readlines()
     assert f"ASSEMBLY_TYPE\t{METATRANSCRIPTOME}\n" in content
+    # COVERAGE and TPA are only written for metagenome assemblies
+    assert not any(line.startswith(("COVERAGE\t", "TPA\t")) for line in content)
 
 
 def test_assembly_manifest_multiple_platforms_explicit(tmp_path):
@@ -269,3 +271,37 @@ def test_assembly_manifest_json_default(assemblies_metadata_csv, tmp_path):
         "fasta": {"value": "tests/fixtures/ERR4918394.fasta.gz"},
         "tpa": "true",
     }
+
+
+def test_assembly_manifest_json_metatranscriptome(tmp_path):
+    responses.add(
+        responses.POST,
+        "https://www.ebi.ac.uk/ena/portal/api/search",
+        json=[
+            {
+                "run_accession": "ERR4918394",
+                "sample_accession": "SAMEA7687881",
+                "instrument_model": "DNBSEQ-G400",
+            }
+        ],
+    )
+    metadata_csv = tmp_path / "metadata.csv"
+    metadata_csv.write_text(
+        "Runs,Coverage,Assembler,Version,Filepath,Library\n"
+        "ERR4918394,20.0,metaSPADES,3.12.1,tests/fixtures/ERR4918394.fasta.gz,metatranscriptome\n"
+    )
+    AssemblyManifestGenerator(
+        study="ERP125469",
+        assembly_study="PRJ1",
+        assemblies_table=metadata_csv,
+        assemblies_table_delimiter=",",
+        output_dir=tmp_path,
+        tpa=True,
+    ).write_manifests()
+
+    manifest_file = tmp_path / Path("ERP125469_upload/d41d8cd98f00.manifest.json")
+    with manifest_file.open() as f:
+        manifest = json.load(f)
+    assert manifest["assembly_type"] == METATRANSCRIPTOME
+    assert "coverage" not in manifest
+    assert "tpa" not in manifest
