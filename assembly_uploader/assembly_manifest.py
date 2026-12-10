@@ -108,6 +108,8 @@ class AssemblyManifestGenerator:
                             Optionally, a 'Library' column can be included (metagenome or metatranscriptome);
                             defaults to metagenome when not specified
                             The 'Coverage' column is optional for metatranscriptome rows
+                            Optionally, 'MinGapLength', 'MoleculeType' and 'Description' columns can be included;
+                            they are written to the manifest only when non-empty
         :param assemblies_table_delimiter: assembly table delimiter (default: comma)
         :param output_dir: path to output directory, otherwise CWD
         :param force: overwrite existing manifests
@@ -141,6 +143,9 @@ class AssemblyManifestGenerator:
         assembler_version: str,
         assembly_path: Path,
         library: str = METAGENOME,
+        min_gap_length: str | None = None,
+        molecule_type: str | None = None,
+        description: str | None = None,
     ) -> Path | None:
         """
         Generate a manifest file for submission to ENA.
@@ -156,6 +161,9 @@ class AssemblyManifestGenerator:
         :param assembler_version: Version of the assembler.
         :param assembly_path: Path to the assembly FASTA file (gzipped).
         :param library: metagenome or metatranscriptome. Defaults to metagenome.
+        :param min_gap_length: optional MINGAPLENGTH (minimum number of Ns treated as a gap).
+        :param molecule_type: optional MOLECULETYPE (e.g. 'genomic DNA', 'genomic RNA', 'viral cRNA').
+        :param description: optional free-text DESCRIPTION of the assembly.
 
         """
         runs_str = ",".join(runs)
@@ -205,13 +213,17 @@ class AssemblyManifestGenerator:
             ("PROGRAM", assembler),
             ("PLATFORM", sequencer_str),
             ("FASTA", assembly_path),
-            ("TPA", str(self.tpa).lower()),
         ]
         # COVERAGE is only applicable to metagenome assemblies
         if library != METATRANSCRIPTOME:
             values.insert(4, ("COVERAGE", coverage))
-        if runs_str:
-            values.append(("RUN_REF", runs_str))
+        # optional fields, only written when provided
+        values.extend([("TPA", str(self.tpa).lower())] if self.tpa else [])
+        values.extend([("RUN_REF", runs_str)] if runs_str else [])
+        values.extend([("MINGAPLENGTH", min_gap_length)] if min_gap_length else [])
+        values.extend([("MOLECULETYPE", molecule_type)] if molecule_type else [])
+        values.extend([("DESCRIPTION", description)] if description else [])
+
         if self.text_manifest:
             self._write_text_manifest(manifest_path, values)
         else:
@@ -313,6 +325,9 @@ class AssemblyManifestGenerator:
                 row["Version"],
                 Path(row["Filepath"]),
                 library=library,
+                min_gap_length=(row.get("MinGapLength") or "").strip(),
+                molecule_type=(row.get("MoleculeType") or "").strip(),
+                description=(row.get("Description") or "").strip(),
             )
             if manifest_path:
                 manifest_paths.append(manifest_path)

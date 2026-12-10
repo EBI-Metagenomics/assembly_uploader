@@ -392,3 +392,87 @@ def test_assembly_manifest_metagenome_requires_coverage(tmp_path):
     # metagenome row without coverage is skipped
     assert manifest_paths == []
     assert not (tmp_path / Path("ERP125469_upload/d41d8cd98f00.manifest.json")).exists()
+
+
+def test_assembly_manifest_optional_fields_text(tmp_path):
+    metadata_csv = tmp_path / "metadata.csv"
+    metadata_csv.write_text(
+        "Runs,Coverage,Assembler,Version,Filepath,Sample,Platform,MinGapLength,MoleculeType,Description\n"
+        ',20.0,metaSPADES,3.12.1,tests/fixtures/ERR4918394.fasta.gz,SAMEA7687881,DNBSEQ-G400,10,genomic DNA,"My assembly, v1"\n'
+    )
+    AssemblyManifestGenerator(
+        study="ERP125469",
+        assembly_study="PRJ1",
+        assemblies_table=metadata_csv,
+        assemblies_table_delimiter=",",
+        output_dir=tmp_path,
+        tpa=False,
+        text_manifest=True,
+    ).write_manifests()
+
+    manifest_file = tmp_path / Path("ERP125469_upload/d41d8cd98f00.manifest")
+    with manifest_file.open() as f:
+        content = f.readlines()
+    # optional fields go after FASTA; TPA is omitted when tpa=False
+    assert content == [
+        "STUDY\tPRJ1\n",
+        "SAMPLE\tSAMEA7687881\n",
+        "ASSEMBLYNAME\tSAMEA7687881_d41d8cd98f00\n",
+        f"ASSEMBLY_TYPE\tprimary {METAGENOME}\n",
+        "COVERAGE\t20.0\n",
+        "PROGRAM\tmetaSPADES v3.12.1\n",
+        "PLATFORM\tDNBSEQ-G400\n",
+        "FASTA\ttests/fixtures/ERR4918394.fasta.gz\n",
+        "MINGAPLENGTH\t10\n",
+        "MOLECULETYPE\tgenomic DNA\n",
+        "DESCRIPTION\tMy assembly, v1\n",
+    ]
+
+
+def test_assembly_manifest_optional_fields_json(tmp_path):
+    metadata_csv = tmp_path / "metadata.csv"
+    metadata_csv.write_text(
+        "Runs,Coverage,Assembler,Version,Filepath,Sample,Platform,MinGapLength,MoleculeType,Description\n"
+        ",20.0,metaSPADES,3.12.1,tests/fixtures/ERR4918394.fasta.gz,SAMEA7687881,DNBSEQ-G400,10,genomic DNA,My assembly\n"
+    )
+    AssemblyManifestGenerator(
+        study="ERP125469",
+        assembly_study="PRJ1",
+        assemblies_table=metadata_csv,
+        assemblies_table_delimiter=",",
+        output_dir=tmp_path,
+        tpa=True,
+    ).write_manifests()
+
+    manifest_file = tmp_path / Path("ERP125469_upload/d41d8cd98f00.manifest.json")
+    with manifest_file.open() as f:
+        manifest = json.load(f)
+    keys = list(manifest)
+    assert keys.index("fasta") < keys.index("tpa") < keys.index("mingaplength")
+    assert keys.index("mingaplength") < keys.index("description")
+    assert manifest["mingaplength"] == "10"
+    assert manifest["moleculetype"] == "genomic DNA"
+    assert manifest["description"] == "My assembly"
+
+
+def test_assembly_manifest_optional_fields_empty(tmp_path):
+    metadata_csv = tmp_path / "metadata.csv"
+    # columns present but empty -> fields are not written
+    metadata_csv.write_text(
+        "Runs,Coverage,Assembler,Version,Filepath,Sample,Platform,MinGapLength,MoleculeType,Description\n"
+        ",20.0,metaSPADES,3.12.1,tests/fixtures/ERR4918394.fasta.gz,SAMEA7687881,DNBSEQ-G400,,,\n"
+    )
+    AssemblyManifestGenerator(
+        study="ERP125469",
+        assembly_study="PRJ1",
+        assemblies_table=metadata_csv,
+        assemblies_table_delimiter=",",
+        output_dir=tmp_path,
+        tpa=True,
+    ).write_manifests()
+
+    manifest_file = tmp_path / Path("ERP125469_upload/d41d8cd98f00.manifest.json")
+    with manifest_file.open() as f:
+        manifest = json.load(f)
+    for key in ("mingaplength", "moleculetype", "description"):
+        assert key not in manifest
