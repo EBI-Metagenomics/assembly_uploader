@@ -406,14 +406,14 @@ def test_assembly_manifest_optional_fields_text(tmp_path):
         assemblies_table=metadata_csv,
         assemblies_table_delimiter=",",
         output_dir=tmp_path,
-        tpa=True,
+        tpa=False,
         text_manifest=True,
     ).write_manifests()
 
     manifest_file = tmp_path / Path("ERP125469_upload/d41d8cd98f00.manifest")
     with manifest_file.open() as f:
         content = f.readlines()
-    # optional fields go after PLATFORM and before FASTA
+    # optional fields go after FASTA; TPA is omitted when tpa=False
     assert content == [
         "STUDY\tPRJ1\n",
         "SAMPLE\tSAMEA7687881\n",
@@ -422,11 +422,10 @@ def test_assembly_manifest_optional_fields_text(tmp_path):
         "COVERAGE\t20.0\n",
         "PROGRAM\tmetaSPADES v3.12.1\n",
         "PLATFORM\tDNBSEQ-G400\n",
+        "FASTA\ttests/fixtures/ERR4918394.fasta.gz\n",
         "MINGAPLENGTH\t10\n",
         "MOLECULETYPE\tgenomic DNA\n",
         "DESCRIPTION\tMy assembly, v1\n",
-        "FASTA\ttests/fixtures/ERR4918394.fasta.gz\n",
-        "TPA\ttrue\n",
     ]
 
 
@@ -449,8 +448,8 @@ def test_assembly_manifest_optional_fields_json(tmp_path):
     with manifest_file.open() as f:
         manifest = json.load(f)
     keys = list(manifest)
-    assert keys.index("platform") < keys.index("mingaplength")
-    assert keys.index("description") < keys.index("fasta")
+    assert keys.index("fasta") < keys.index("tpa") < keys.index("mingaplength")
+    assert keys.index("mingaplength") < keys.index("description")
     assert manifest["mingaplength"] == "10"
     assert manifest["moleculetype"] == "genomic DNA"
     assert manifest["description"] == "My assembly"

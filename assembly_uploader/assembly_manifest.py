@@ -212,24 +212,18 @@ class AssemblyManifestGenerator:
             ("ASSEMBLY_TYPE", assembly_type),
             ("PROGRAM", assembler),
             ("PLATFORM", sequencer_str),
+            ("FASTA", assembly_path),
         ]
         # COVERAGE is only applicable to metagenome assemblies
         if library != METATRANSCRIPTOME:
             values.insert(4, ("COVERAGE", coverage))
         # optional fields, only written when provided
-        for key, value in (
-            ("MINGAPLENGTH", min_gap_length),
-            ("MOLECULETYPE", molecule_type),
-            ("DESCRIPTION", description),
-        ):
-            if value:
-                values.append((key, value))
-        values += [
-            ("FASTA", assembly_path),
-            ("TPA", str(self.tpa).lower()),
-        ]
-        if runs_str:
-            values.append(("RUN_REF", runs_str))
+        values.extend([("TPA", str(self.tpa).lower())] if self.tpa else [])
+        values.extend([("RUN_REF", runs_str)] if runs_str else [])
+        values.extend([("MINGAPLENGTH", min_gap_length)] if min_gap_length else [])
+        values.extend([("MOLECULETYPE", molecule_type)] if molecule_type else [])
+        values.extend([("DESCRIPTION", description)] if description else [])
+
         if self.text_manifest:
             self._write_text_manifest(manifest_path, values)
         else:
