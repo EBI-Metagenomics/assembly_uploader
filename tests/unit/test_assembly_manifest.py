@@ -1,4 +1,6 @@
+import hashlib
 import json
+from datetime import datetime
 from pathlib import Path
 
 import responses
@@ -41,9 +43,17 @@ def test_assembly_manifest(assemblies_metadata_csv, tmp_path, run_manifest_conte
         assert f.readlines() == run_manifest_content
 
 
-def test_assembly_manifest_test(
-    assemblies_metadata_tsv, tmp_path, run_manifest_content
-):
+def test_assembly_manifest_test(assemblies_metadata_tsv, tmp_path, monkeypatch):
+    frozen_now = datetime(2026, 1, 1, 12, 0, 0)
+
+    class FrozenDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return frozen_now
+
+    monkeypatch.setattr("assembly_uploader.assembly_manifest.datetime", FrozenDatetime)
+    test_hash = hashlib.md5(frozen_now.isoformat().encode()).hexdigest()[:8]
+
     responses.add(
         responses.POST,
         "https://www.ebi.ac.uk/ena/portal/api/search",
@@ -74,9 +84,18 @@ def test_assembly_manifest_test(
         content = f.readlines()
     # assembly alias should have _hash in the end in test mode
     # first TSV row is sample-only (no runs), so alias uses sample accession as prefix
-    # and RUN_REF is absent, so ASSEMBLYNAME is at index 2
-    assert content != run_manifest_content
-    assert "SAMEA7687881_d41d8cd98f00_" in content[2]
+    # and RUN_REF is absent
+    assert content == [
+        "STUDY\tPRJ1\n",
+        "SAMPLE\tSAMEA7687881\n",
+        f"ASSEMBLYNAME\tSAMEA7687881_d41d8cd98f00_{test_hash}\n",
+        f"ASSEMBLY_TYPE\tprimary {METAGENOME}\n",
+        "COVERAGE\t20.0\n",
+        "PROGRAM\tmetaSPADES v3.12.1\n",
+        "PLATFORM\tDNBSEQ-G400\n",
+        "FASTA\ttests/fixtures/ERR4918394.fasta.gz\n",
+        "TPA\ttrue\n",
+    ]
 
 
 def test_assembly_manifest_library_column(tmp_path):
@@ -163,7 +182,7 @@ def test_assembly_manifest_multiple_platforms_explicit(tmp_path):
     ]
 
 
-def test_assembly_manifest_library_column_default(tmp_path):
+def test_assembly_manifest_library_column_default(tmp_path, run_manifest_content):
     responses.add(
         responses.POST,
         "https://www.ebi.ac.uk/ena/portal/api/search",
@@ -197,7 +216,8 @@ def test_assembly_manifest_library_column_default(tmp_path):
 
     with manifest_file.open() as f:
         content = f.readlines()
-    assert f"ASSEMBLY_TYPE\tprimary {METAGENOME}\n" in content
+    # no Library column -> defaults to metagenome
+    assert content == run_manifest_content
 
 
 def test_assembly_manifest_multiple_platforms_from_runs(tmp_path):
@@ -247,7 +267,18 @@ def test_assembly_manifest_multiple_platforms_from_runs(tmp_path):
     with manifest_file.open() as f:
         content = f.readlines()
     # platforms from runs are sorted for deterministic output
-    assert "PLATFORM\tDNBSEQ-G400,ILLUMINA\n" in content
+    assert content == [
+        "STUDY\tPRJ1\n",
+        "SAMPLE\tSAMEA1111111\n",
+        "ASSEMBLYNAME\tERR1111111_others_d41d8cd98f00\n",
+        f"ASSEMBLY_TYPE\tprimary {METAGENOME}\n",
+        "COVERAGE\t20.0\n",
+        "PROGRAM\tmetaSPADES v3.12.1\n",
+        "PLATFORM\tDNBSEQ-G400,ILLUMINA\n",
+        "FASTA\ttests/fixtures/ERR4918394.fasta.gz\n",
+        "TPA\ttrue\n",
+        "RUN_REF\tERR1111111,ERR2222222\n",
+    ]
 
 
 def test_assembly_manifest_json_default(assemblies_metadata_csv, tmp_path):
@@ -281,18 +312,18 @@ def test_assembly_manifest_json_default(assemblies_metadata_csv, tmp_path):
 
     with manifest_file.open() as f:
         manifest = json.load(f)
-    assert manifest == {
-        "study": "PRJ1",
-        "sample": "SAMEA7687881",
-        "run_ref": "ERR4918394",
-        "assemblyname": "ERR4918394_d41d8cd98f00",
-        "assembly_type": f"primary {METAGENOME}",
-        "coverage": "20.0",
-        "program": "metaSPADES v3.12.1",
-        "platform": "DNBSEQ-G400",
-        "fasta": {"value": "tests/fixtures/ERR4918394.fasta.gz"},
-        "tpa": "true",
-    }
+    assert list(manifest.items()) == [
+        ("study", "PRJ1"),
+        ("sample", "SAMEA7687881"),
+        ("assemblyname", "ERR4918394_d41d8cd98f00"),
+        ("assembly_type", f"primary {METAGENOME}"),
+        ("coverage", "20.0"),
+        ("program", "metaSPADES v3.12.1"),
+        ("platform", "DNBSEQ-G400"),
+        ("fasta", {"value": "tests/fixtures/ERR4918394.fasta.gz"}),
+        ("tpa", "true"),
+        ("run_ref", "ERR4918394"),
+    ]
 
 
 def test_assembly_manifest_json_metatranscriptome(tmp_path):
@@ -324,10 +355,18 @@ def test_assembly_manifest_json_metatranscriptome(tmp_path):
     manifest_file = tmp_path / Path("ERP125469_upload/d41d8cd98f00.manifest.json")
     with manifest_file.open() as f:
         manifest = json.load(f)
-    assert manifest["assembly_type"] == METATRANSCRIPTOME
-    assert "coverage" not in manifest
-    # TPA is written for all assembly types
-    assert manifest["tpa"] == "true"
+    # no COVERAGE for metatranscriptomes; TPA is written for all assembly types
+    assert list(manifest.items()) == [
+        ("study", "PRJ1"),
+        ("sample", "SAMEA7687881"),
+        ("assemblyname", "ERR4918394_d41d8cd98f00"),
+        ("assembly_type", METATRANSCRIPTOME),
+        ("program", "metaSPADES v3.12.1"),
+        ("platform", "DNBSEQ-G400"),
+        ("fasta", {"value": "tests/fixtures/ERR4918394.fasta.gz"}),
+        ("tpa", "true"),
+        ("run_ref", "ERR4918394"),
+    ]
 
 
 def test_assembly_manifest_metatranscriptome_without_coverage(tmp_path):
@@ -350,8 +389,16 @@ def test_assembly_manifest_metatranscriptome_without_coverage(tmp_path):
     assert manifest_paths == [manifest_file]
     with manifest_file.open() as f:
         manifest = json.load(f)
-    assert manifest["assembly_type"] == METATRANSCRIPTOME
-    assert "coverage" not in manifest
+    assert list(manifest.items()) == [
+        ("study", "PRJ1"),
+        ("sample", "SAMEA7687881"),
+        ("assemblyname", "SAMEA7687881_d41d8cd98f00"),
+        ("assembly_type", METATRANSCRIPTOME),
+        ("program", "metaSPADES v3.12.1"),
+        ("platform", "DNBSEQ-G400"),
+        ("fasta", {"value": "tests/fixtures/ERR4918394.fasta.gz"}),
+        ("tpa", "true"),
+    ]
 
 
 def test_assembly_manifest_metatranscriptome_empty_coverage(tmp_path):
@@ -369,8 +416,19 @@ def test_assembly_manifest_metatranscriptome_empty_coverage(tmp_path):
         tpa=True,
     ).write_manifests()
 
-    assert manifest_paths == [
-        tmp_path / Path("ERP125469_upload/d41d8cd98f00.manifest.json")
+    manifest_file = tmp_path / Path("ERP125469_upload/d41d8cd98f00.manifest.json")
+    assert manifest_paths == [manifest_file]
+    with manifest_file.open() as f:
+        manifest = json.load(f)
+    assert list(manifest.items()) == [
+        ("study", "PRJ1"),
+        ("sample", "SAMEA7687881"),
+        ("assemblyname", "SAMEA7687881_d41d8cd98f00"),
+        ("assembly_type", METATRANSCRIPTOME),
+        ("program", "metaSPADES v3.12.1"),
+        ("platform", "DNBSEQ-G400"),
+        ("fasta", {"value": "tests/fixtures/ERR4918394.fasta.gz"}),
+        ("tpa", "true"),
     ]
 
 
@@ -447,12 +505,21 @@ def test_assembly_manifest_optional_fields_json(tmp_path):
     manifest_file = tmp_path / Path("ERP125469_upload/d41d8cd98f00.manifest.json")
     with manifest_file.open() as f:
         manifest = json.load(f)
-    keys = list(manifest)
-    assert keys.index("fasta") < keys.index("tpa") < keys.index("mingaplength")
-    assert keys.index("mingaplength") < keys.index("description")
-    assert manifest["mingaplength"] == "10"
-    assert manifest["moleculetype"] == "genomic DNA"
-    assert manifest["description"] == "My assembly"
+    # optional fields go after FASTA and TPA
+    assert list(manifest.items()) == [
+        ("study", "PRJ1"),
+        ("sample", "SAMEA7687881"),
+        ("assemblyname", "SAMEA7687881_d41d8cd98f00"),
+        ("assembly_type", f"primary {METAGENOME}"),
+        ("coverage", "20.0"),
+        ("program", "metaSPADES v3.12.1"),
+        ("platform", "DNBSEQ-G400"),
+        ("fasta", {"value": "tests/fixtures/ERR4918394.fasta.gz"}),
+        ("tpa", "true"),
+        ("mingaplength", "10"),
+        ("moleculetype", "genomic DNA"),
+        ("description", "My assembly"),
+    ]
 
 
 def test_assembly_manifest_optional_fields_empty(tmp_path):
@@ -474,5 +541,14 @@ def test_assembly_manifest_optional_fields_empty(tmp_path):
     manifest_file = tmp_path / Path("ERP125469_upload/d41d8cd98f00.manifest.json")
     with manifest_file.open() as f:
         manifest = json.load(f)
-    for key in ("mingaplength", "moleculetype", "description"):
-        assert key not in manifest
+    assert list(manifest.items()) == [
+        ("study", "PRJ1"),
+        ("sample", "SAMEA7687881"),
+        ("assemblyname", "SAMEA7687881_d41d8cd98f00"),
+        ("assembly_type", f"primary {METAGENOME}"),
+        ("coverage", "20.0"),
+        ("program", "metaSPADES v3.12.1"),
+        ("platform", "DNBSEQ-G400"),
+        ("fasta", {"value": "tests/fixtures/ERR4918394.fasta.gz"}),
+        ("tpa", "true"),
+    ]
