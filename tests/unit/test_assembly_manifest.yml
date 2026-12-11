@@ -4,9 +4,9 @@
   command: assembly_manifest --study ERP125469 --data tests/fixtures/test_metadata.csv --assembly_study PRJ1 --tpa
   files:
     - path: "ERP125469_upload/d41d8cd98f00.manifest.json"
-      md5sum: c254c0e441e677b333977737887f941a
+      md5sum: 3132e11716999ad1506992dbd9d42679
     - path: "ERP125469_upload/fb038a4a2af0.manifest.json"
-      md5sum: 548ac6f84bf7b6f66a436572e83d0f4b
+      md5sum: b939ef544560d4e8d759bb6b172e7a1a
     - path: "ERP125469_upload/d41d8cd98f00.manifest"
       should_exist: false
 
@@ -16,8 +16,8 @@
   command: assembly_manifest --study ERP125469 --data tests/fixtures/test_metadata.csv --assembly_study PRJ1 --tpa --create-text-manifest
   files:
     - path: "ERP125469_upload/d41d8cd98f00.manifest"
-      md5sum: 95307aa0c8cc96e75d1d4a06a9e4362a
+      md5sum: 86939c36995e2d769002ee7f5dd4a079
     - path: "ERP125469_upload/fb038a4a2af0.manifest"
-      md5sum: 618166fdd82a286165ac304ab33457b0
+      md5sum: 7b182facccdf34e4ab4e4498f3422ef4
     - path: "ERP125469_upload/d41d8cd98f00.manifest.json"
       should_exist: false

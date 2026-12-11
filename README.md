@@ -93,16 +93,19 @@ This step will generate manifest files in the folder `<STUDY>_upload` (created i
 
 ##### Metadata table
 
-| Field       | Required                                            | Description                                                                                                                                                                                                                                                                     |
-|-------------|-----------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `Runs`      | No (Yes - if Sample and Platform are not specified) | Comma-separated and in quotes list of RUN accession(s), example "SRR1234" or "SRR1234,SRR5678".                                                                                                                                                                                 |
-| `Coverage`  | Yes                                                 | Reported coverage of the assembly.                                                                                                                                                                                                                                              |
-| `Assembler` | Yes                                                 | Name of the assembler used.                                                                                                                                                                                                                                                     |
-| `Version`   | Yes                                                 | Version of the assembler used.                                                                                                                                                                                                                                                  |
-| `Filepath`  | Yes                                                 | Path to FASTA file with assembly.                                                                                                                                                                                                                                               |
-| `Sample`    | No (Yes - if Runs are not specified)                | Sample accession, example SAMN01234.                                                                                                                                                                                                                                            |
-| `Platform`  | No (Yes - if Runs are not specified)                | Sequencing platform(s), example DNBSEQ-G400. Comma-separated and in quotes if more than one, example "DNBSEQ-G400,ILLUMINA". Check [ENA documentation](https://ena-docs.readthedocs.io/en/latest/submit/reads/webin-cli.html#permitted-values-for-platform) for accepted values |
-| `Library`   | No                                                  | Library strategy: metagenome or metatranscriptome. Default: metagenome                                                                                                                                                                                                          |
+| Field          | Required    | Description                                                                                                                                                                                                                                                                                                                                                 |
+|----------------|-------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `Runs`         | Conditional | Comma-separated and in quotes list of RUN accession(s), example "SRR1234" or "SRR1234,SRR5678". It is required if `Sample` and `Platform` are not specified.                                                                                                                                                                                                |
+| `Coverage`     | Conditional | Reported coverage of the assembly. Required for metagenomic assemblies only (Library = "metagenome").                                                                                                                                                                                                                                                       |
+| `Assembler`    | Yes         | Name of the assembler used.                                                                                                                                                                                                                                                                                                                                 |
+| `Version`      | Yes         | Version of the assembler used.                                                                                                                                                                                                                                                                                                                              |
+| `Filepath`     | Yes         | Path to FASTA file with assembly.                                                                                                                                                                                                                                                                                                                           |
+| `Sample`       | Conditional | Sample accession, example SAMN01234. Required if `Runs` are not specified.                                                                                                                                                                                                                                                                                  |
+| `Platform`     | Conditional | Sequencing platform(s), example DNBSEQ-G400. Required if `Runs` are not specified. It can also be a comma-separated quoted list if more than one needed to be specified, example "DNBSEQ-G400,ILLUMINA". Check [ENA documentation](https://ena-docs.readthedocs.io/en/latest/submit/reads/webin-cli.html#permitted-values-for-platform) for accepted values |
+| `Library`      | No          | Library strategy: metagenome or metatranscriptome. Default: metagenome                                                                                                                                                                                                                                                                                      |
+| `MinGapLength` | No          | Minimum number of consecutive Ns to be treated as a gap (MINGAPLENGTH).                                                                                                                                                                                                                                                                                     |
+| `MoleculeType` | No          | Molecule type (MOLECULETYPE): genomic DNA, genomic RNA or viral cRNA.                                                                                                                                                                                                                                                                                       |
+| `Description`  | No          | Free-text description of the assembly (DESCRIPTION).                                                                                                                                                                                                                                                                                                        |
 
 ```bash
 assembly_manifest
@@ -127,7 +130,6 @@ By default, manifests are written in webin-cli's JSON format as `<STUDY>_upload/
 {
   "study": "PRJEB123456",
   "sample": "SAMEA123456",
-  "run_ref": "ERR123456",
   "assemblyname": "ERR123456_d41d8cd98f00",
   "assembly_type": "primary metagenome",
   "coverage": "20.0",
@@ -136,7 +138,8 @@ By default, manifests are written in webin-cli's JSON format as `<STUDY>_upload/
   "fasta": {
     "value": "assembly.fasta.gz"
   },
-  "tpa": "false"
+  "tpa": "false",
+  "run_ref": "ERR123456"
 }
 ```
 
@@ -147,7 +150,7 @@ Use `--create-text-manifest` (or `text_manifest=True` in Python) to get the prev
 Once manifest files are generated, it is necessary to use ENA's [webin-cli](https://github.com/enasequence/webin-cli) resource to upload the metagenome/metatranscriptome assemblies.
 More information on ENA's webin-cli can be found [in the ENA docs](<https://ena-docs.readthedocs.io/en/latest/submit/general-guide/webin-cli.html>).
 
-We recommend using a pre-installed [**webin_cli_handler**](https://github.com/EBI-Metagenomics/mgnify-pipelines-toolkit/blob/dev/mgnify_pipelines_toolkit/ena/webin_cli_handler.py) script.
+We recommend using a pre-installed [**webin_cli_handler**](https://github.com/EBI-Metagenomics/mgnify-pipelines-toolkit/blob/main/mgnify_pipelines_toolkit/ena/webin_cli_handler.py) script.
 
 > [!NOTE]
 >
