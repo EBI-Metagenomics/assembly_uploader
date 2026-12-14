@@ -6,8 +6,14 @@ on:
       - published
 
 jobs:
+  check-version:
+    uses: ./.github/workflows/check_version.yml
+    with:
+      tag: ${{ github.event.release.tag_name }}
+
   build:
     name: Build distribution
+    needs: check-version
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
