@@ -1,7 +1,10 @@
 name: assemblyuploader
 channels:
+  - conda-forge
   - bioconda
-  - defaults
 dependencies:
   - ena-webin-cli>=10.0.0
   - mgnify-pipelines-toolkit>=1.5.8
+  # keep in sync with pyproject.toml dependencies
+  - requests=2.32.3
+  - click=8.1.8
