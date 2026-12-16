@@ -17,14 +17,82 @@ jobs:
     with:
       tag: ${{ github.event.release.tag_name }}
 
-  build-push:
+  # one native runner per architecture (no QEMU emulation); each pushes an untagged
+  # digest, and the merge job collects them into a single multi-arch tag, so that
+  # one image reference works on x86 clusters and on Apple Silicon
+  build:
     needs: check-version
     # run after a successful version check (release) or when it was skipped (manual run)
     if: ${{ !failure() && !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-latest
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Quay.io
+        uses: docker/login-action@v3
+        with:
+          registry: quay.io
+          username: ${{ secrets.QUAY_USERNAME }}
+          password: ${{ secrets.QUAY_PASSWORD }}
+
+      - name: Build and push by digest
+        id: build
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          # untagged push; the merge job attaches the tags to the manifest list.
+          # provenance/sbom off - their "unknown/unknown" manifest entries confuse
+          # registry UIs and older Singularity/Apptainer when resolving an index
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          provenance: false
+          sbom: false
+          # per-platform scope, so the two runners do not evict each other's cache
+          cache-from: type=gha,scope=${{ matrix.platform }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.platform }}
+
+      - name: Export digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          mkdir -p /tmp/digests
+          touch "/tmp/digests/${DIGEST#sha256:}"
+          echo "PLATFORM_SLUG=${PLATFORM//\//-}" >> "$GITHUB_ENV"
+
+      - name: Upload digest
+        uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ env.PLATFORM_SLUG }}
+          path: /tmp/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  merge:
+    needs: build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Download digests
+        uses: actions/download-artifact@v4
+        with:
+          path: /tmp/digests
+          pattern: digest-*
+          merge-multiple: true
 
       # release: v<version> (check-version ensures it matches the release tag)
       # manual: v<version>-<sha>, so it never overwrites a released image
@@ -45,14 +113,18 @@ jobs:
           username: ${{ secrets.QUAY_USERNAME }}
           password: ${{ secrets.QUAY_PASSWORD }}
 
-      - name: Build and push
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          push: true
-          # `latest` only for releases (empty lines are ignored)
-          tags: |
-            ${{ env.IMAGE }}:${{ steps.version.outputs.tag }}
-            ${{ github.event_name == 'release' && format('{0}:latest', env.IMAGE) || '' }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      - name: Create manifest list and push
+        working-directory: /tmp/digests
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          tags="--tag $IMAGE:$TAG"
+          if [ "$GITHUB_EVENT_NAME" = "release" ]; then
+            tags="$tags --tag $IMAGE:latest"
+          fi
+          docker buildx imagetools create $tags $(printf "$IMAGE@sha256:%s " *)
+
+      - name: Inspect manifest list
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: docker buildx imagetools inspect "$IMAGE:$TAG"
