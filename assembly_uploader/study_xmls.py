@@ -23,7 +23,7 @@ from pathlib import Path
 
 import click
 
-from .constants import METAGENOME, METATRANSCRIPTOME, MIXED
+from .constants import CLONE_OR_ISOLATE, METAGENOME, METATRANSCRIPTOME, MIXED
 from .ena_queries import EnaQuery
 
 __version__ = importlib.metadata.version("assembly_uploader")
@@ -31,12 +31,14 @@ __version__ = importlib.metadata.version("assembly_uploader")
 
 def library_adjective(library: str) -> str:
     """Convert a library keyword into its adjective form."""
+    if library == CLONE_OR_ISOLATE:
+        return "Clone or Isolate"
     if library == MIXED:
         return f"{METAGENOME} and {METATRANSCRIPTOME}"
     if library in (METAGENOME, METATRANSCRIPTOME):
         return library
     raise ValueError(
-        f"library must be one of {METAGENOME}, {METATRANSCRIPTOME}, {MIXED}, got {library!r}"
+        f"library must be one of {METAGENOME}, {METATRANSCRIPTOME}, {MIXED}, {CLONE_OR_ISOLATE}, got {library!r}"
     )
 
 
@@ -58,7 +60,7 @@ class StudyXMLGenerator:
 
         :param study: raw reads study ID/accession
         :param center_name: submission centre name, e.g. EMG
-        :param library: {METAGENOME} or {METATRANSCRIPTOME} or {MIXED}
+        :param library: {METAGENOME} or {METATRANSCRIPTOME} or {MIXED} or {CLONE_OR_ISOLATE}
         :param hold_date: hold date for the data to remain private, if it should be different from the provided study"
         :param tpa: is this a third-party assembly?
         :param output_dir: path to output directory (default is CWD)
@@ -195,7 +197,9 @@ class StudyXMLGenerator:
 @click.option("--study", required=True, help="Raw reads study ID")
 @click.option(
     "--library",
-    type=click.Choice([METAGENOME, METATRANSCRIPTOME, MIXED], case_sensitive=False),
+    type=click.Choice(
+        [METAGENOME, METATRANSCRIPTOME, MIXED, CLONE_OR_ISOLATE], case_sensitive=False
+    ),
     required=True,
     help="Library type (use 'mixed' if study contains metagenomic and metatranscriptomic data)",
 )
