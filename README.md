@@ -1,6 +1,6 @@
-# ENA Metagenome Assembly uploader
+# ENA Assembly uploader
 
-Upload of metagenome and metatranscriptome assemblies to the [European Nucleotide Archive (ENA)](https://www.ebi.ac.uk/ena)
+Upload of "clone or isolate", metagenome and metatranscriptome assemblies to the [European Nucleotide Archive (ENA)](https://www.ebi.ac.uk/ena)
 
 Pre-requisites:
 
@@ -52,7 +52,7 @@ This step will generate a folder `<STUDY>_upload` (created inside `--output-dir`
 ```bash
 study_xmls
   --study STUDY         raw reads study ID
-  --library LIBRARY     metagenome, metatranscriptome, or mixed (if study contains metagenomic and metatranscriptomic data)
+  --library LIBRARY     "clone or isolate", metagenome, metatranscriptome, or mixed (if study contains metagenomic and metatranscriptomic data)
   --center CENTER       center for upload e.g. EMG
   --hold HOLD           hold date (private) if it should be different from the provided study in format dd-mm-yyyy. Will inherit the release date of the raw read study if not
                         provided.
@@ -96,13 +96,13 @@ This step will generate manifest files in the folder `<STUDY>_upload` (created i
 | Field          | Required    | Description                                                                                                                                                                                                                                                                                                                                                 |
 |----------------|-------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `Runs`         | Conditional | Comma-separated and in quotes list of RUN accession(s), example "SRR1234" or "SRR1234,SRR5678". It is required if `Sample` and `Platform` are not specified.                                                                                                                                                                                                |
-| `Coverage`     | Conditional | Reported coverage of the assembly. Required for metagenomic assemblies only (Library = "metagenome").                                                                                                                                                                                                                                                       |
+| `Coverage`     | Conditional | Reported coverage of the assembly. Required for "clone or isolate" and metagenomic assemblies only (Library = "clone or isolate" or Library = "metagenome").                                                                                                                                                                                                                                                       |
 | `Assembler`    | Yes         | Name of the assembler used.                                                                                                                                                                                                                                                                                                                                 |
 | `Version`      | Yes         | Version of the assembler used.                                                                                                                                                                                                                                                                                                                              |
 | `Filepath`     | Yes         | Path to FASTA file with assembly.                                                                                                                                                                                                                                                                                                                           |
 | `Sample`       | Conditional | Sample accession, example SAMN01234. Required if `Runs` are not specified.                                                                                                                                                                                                                                                                                  |
 | `Platform`     | Conditional | Sequencing platform(s), example DNBSEQ-G400. Required if `Runs` are not specified. It can also be a comma-separated quoted list if more than one needed to be specified, example "DNBSEQ-G400,ILLUMINA". Check [ENA documentation](https://ena-docs.readthedocs.io/en/latest/submit/reads/webin-cli.html#permitted-values-for-platform) for accepted values |
-| `Library`      | No          | Library strategy: metagenome or metatranscriptome. Default: metagenome                                                                                                                                                                                                                                                                                      |
+| `Library`      | No          | Library strategy: "clone or isolate", metagenome or metatranscriptome. Default: metagenome                                                                                                                                                                                                                                                                                      |
 | `MinGapLength` | No          | Minimum number of consecutive Ns to be treated as a gap (MINGAPLENGTH).                                                                                                                                                                                                                                                                                     |
 | `MoleculeType` | No          | Molecule type (MOLECULETYPE): genomic DNA, genomic RNA or viral cRNA.                                                                                                                                                                                                                                                                                       |
 | `Description`  | No          | Free-text description of the assembly (DESCRIPTION).                                                                                                                                                                                                                                                                                                        |
@@ -147,7 +147,7 @@ Use `--create-text-manifest` (or `text_manifest=True` in Python) to get the prev
 
 #### Step 4: upload assemblies
 
-Once manifest files are generated, it is necessary to use ENA's [webin-cli](https://github.com/enasequence/webin-cli) resource to upload the metagenome/metatranscriptome assemblies.
+Once manifest files are generated, it is necessary to use ENA's [webin-cli](https://github.com/enasequence/webin-cli) resource to upload the "clone or isolate"/metagenome/metatranscriptome assemblies.
 More information on ENA's webin-cli can be found [in the ENA docs](<https://ena-docs.readthedocs.io/en/latest/submit/general-guide/webin-cli.html>).
 
 We recommend using a pre-installed [**webin_cli_handler**](https://github.com/EBI-Metagenomics/mgnify-pipelines-toolkit/blob/main/mgnify_pipelines_toolkit/ena/webin_cli_handler.py) script.
