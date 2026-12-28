@@ -6,7 +6,7 @@ from pathlib import Path
 import responses
 
 from assembly_uploader.assembly_manifest import AssemblyManifestGenerator
-from assembly_uploader.constants import METAGENOME, METATRANSCRIPTOME
+from assembly_uploader.constants import CLONE_OR_ISOLATE, METAGENOME, METATRANSCRIPTOME
 
 
 def test_assembly_manifest(assemblies_metadata_csv, tmp_path, run_manifest_content):
@@ -369,6 +369,32 @@ def test_assembly_manifest_json_metatranscriptome(tmp_path):
     ]
 
 
+def test_assembly_manifest_clone_or_isolate_json(tmp_path):
+    metadata_csv = tmp_path / "metadata.csv"
+    metadata_csv.write_text(
+        "Runs,Coverage,Assembler,Version,Filepath,Sample,Platform,Library\n"
+        ",20.0,SPAdes,3.15.5,tests/fixtures/ERR4918394.fasta.gz,"
+        "SAMEA7687881,DNBSEQ-G400,clone or isolate\n"
+    )
+
+    manifest_paths = AssemblyManifestGenerator(
+        study="ERP125469",
+        assembly_study="PRJ1",
+        assemblies_table=metadata_csv,
+        assemblies_table_delimiter=",",
+        output_dir=tmp_path,
+    ).write_manifests()
+
+    manifest_file = tmp_path / "ERP125469_upload/d41d8cd98f00.manifest.json"
+    assert manifest_paths == [manifest_file]
+
+    with manifest_file.open() as f:
+        manifest = json.load(f)
+
+    assert manifest["assembly_type"] == CLONE_OR_ISOLATE
+    assert manifest["coverage"] == "20.0"
+
+
 def test_assembly_manifest_metatranscriptome_without_coverage(tmp_path):
     metadata_csv = tmp_path / "metadata.csv"
     # no Coverage column at all
@@ -432,6 +458,38 @@ def test_assembly_manifest_metatranscriptome_empty_coverage(tmp_path):
     ]
 
 
+def test_assembly_manifest_clone_or_isolate_text(tmp_path):
+    metadata_csv = tmp_path / "metadata.csv"
+    metadata_csv.write_text(
+        "Runs,Coverage,Assembler,Version,Filepath,Sample,Platform,Library\n"
+        ",20.0,SPAdes,3.15.5,tests/fixtures/ERR4918394.fasta.gz,"
+        "SAMEA7687881,DNBSEQ-G400,clone or isolate\n"
+    )
+
+    manifest_paths = AssemblyManifestGenerator(
+        study="ERP125469",
+        assembly_study="PRJ1",
+        assemblies_table=metadata_csv,
+        assemblies_table_delimiter=",",
+        output_dir=tmp_path,
+        text_manifest=True,
+    ).write_manifests()
+
+    manifest_file = tmp_path / "ERP125469_upload/d41d8cd98f00.manifest"
+    assert manifest_paths == [manifest_file]
+
+    assert manifest_file.read_text().splitlines() == [
+        "STUDY\tPRJ1",
+        "SAMPLE\tSAMEA7687881",
+        "ASSEMBLYNAME\tSAMEA7687881_d41d8cd98f00",
+        f"ASSEMBLY_TYPE\t{CLONE_OR_ISOLATE}",
+        "COVERAGE\t20.0",
+        "PROGRAM\tSPAdes v3.15.5",
+        "PLATFORM\tDNBSEQ-G400",
+        "FASTA\ttests/fixtures/ERR4918394.fasta.gz",
+    ]
+
+
 def test_assembly_manifest_metagenome_requires_coverage(tmp_path):
     metadata_csv = tmp_path / "metadata.csv"
     metadata_csv.write_text(
@@ -450,6 +508,25 @@ def test_assembly_manifest_metagenome_requires_coverage(tmp_path):
     # metagenome row without coverage is skipped
     assert manifest_paths == []
     assert not (tmp_path / Path("ERP125469_upload/d41d8cd98f00.manifest.json")).exists()
+
+
+def test_assembly_manifest_clone_or_isolate_requires_coverage(tmp_path):
+    metadata_csv = tmp_path / "metadata.csv"
+    metadata_csv.write_text(
+        "Runs,Coverage,Assembler,Version,Filepath,Sample,Platform,Library\n"
+        ",,SPAdes,3.15.5,tests/fixtures/ERR4918394.fasta.gz,"
+        "SAMEA7687881,DNBSEQ-G400,clone or isolate\n"
+    )
+
+    manifest_paths = AssemblyManifestGenerator(
+        study="ERP125469",
+        assembly_study="PRJ1",
+        assemblies_table=metadata_csv,
+        assemblies_table_delimiter=",",
+        output_dir=tmp_path,
+    ).write_manifests()
+
+    assert manifest_paths == []
 
 
 def test_assembly_manifest_optional_fields_text(tmp_path):

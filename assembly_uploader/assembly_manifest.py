@@ -25,7 +25,7 @@ from pathlib import Path
 
 import click
 
-from .constants import METAGENOME, METATRANSCRIPTOME
+from .constants import CLONE_OR_ISOLATE, METAGENOME, METATRANSCRIPTOME
 from .ena_queries import EnaQuery
 
 logging.basicConfig(level=logging.INFO)
@@ -155,12 +155,12 @@ class AssemblyManifestGenerator:
         :param runs: Comma-separated list of ENA runs' accessions used in the assembly.
         :param sample: Sample accession. Can only be one sample accession, even for co-assemblies.
         :param sequencer: List of instrument model(s) used for sequencing.
-        :param coverage: Reported coverage of the assembly. Required for metagenomes;
+        :param coverage: Reported coverage of the assembly. Required for metagenomes and clone or isolate assemblies;
                          optional (and not written to the manifest) for metatranscriptomes.
         :param assembler: Name of the assembler used.
         :param assembler_version: Version of the assembler.
         :param assembly_path: Path to the assembly FASTA file (gzipped).
-        :param library: metagenome or metatranscriptome. Defaults to metagenome.
+        :param library: metagenome, metatranscriptome, or clone or isolate. Defaults to metagenome.
         :param min_gap_length: optional MINGAPLENGTH (minimum number of Ns treated as a gap).
         :param molecule_type: optional MOLECULETYPE (e.g. 'genomic DNA', 'genomic RNA', 'viral cRNA').
         :param description: optional free-text DESCRIPTION of the assembly.
@@ -179,7 +179,7 @@ class AssemblyManifestGenerator:
             return None
         if library != METATRANSCRIPTOME and not coverage:
             logging.error(
-                f"Coverage is required for metagenome assemblies. Skipping manifest for {message_str}"
+                f"Coverage is required for metagenome and clone or isolate assemblies. Skipping manifest for {message_str}"
             )
             return None
         valid_extensions = (".fa.gz", ".fna.gz", ".fasta.gz")
@@ -195,7 +195,11 @@ class AssemblyManifestGenerator:
         assembly_type = (
             METATRANSCRIPTOME
             if library == METATRANSCRIPTOME
-            else f"primary {METAGENOME}"
+            else (
+                CLONE_OR_ISOLATE
+                if library == CLONE_OR_ISOLATE
+                else f"primary {METAGENOME}"
+            )
         )
         manifest_suffix = ".manifest" if self.text_manifest else ".manifest.json"
         manifest_path = Path(self.upload_dir) / f"{assembly_md5[:12]}{manifest_suffix}"
@@ -214,7 +218,7 @@ class AssemblyManifestGenerator:
             ("PLATFORM", sequencer_str),
             ("FASTA", assembly_path),
         ]
-        # COVERAGE is only applicable to metagenome assemblies
+        # COVERAGE is only applicable to metagenome and clone or isolate assemblies
         if library != METATRANSCRIPTOME:
             values.insert(4, ("COVERAGE", coverage))
         # optional fields, only written when provided
@@ -308,10 +312,10 @@ class AssemblyManifestGenerator:
                 platform = row["Platform"].split(",")
 
             library = (row.get("Library") or METAGENOME).strip().lower()
-            if library not in (METAGENOME, METATRANSCRIPTOME):
+            if library not in (METAGENOME, METATRANSCRIPTOME, CLONE_OR_ISOLATE):
                 logging.error(
                     f"Invalid Library value '{row.get('Library')}' for sample {sample_accession}. "
-                    f"Must be '{METAGENOME}' or '{METATRANSCRIPTOME}'. Skipping."
+                    f"Must be '{METAGENOME}' or '{METATRANSCRIPTOME}' or '{CLONE_OR_ISOLATE}'. Skipping."
                 )
                 continue
 
